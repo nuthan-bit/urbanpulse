@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UrbanPulse - Local Event & Festival Aggregator</title>
+
+  <!-- Google Fonts: Inter & Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f3ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+            },
+            accent: {
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            heading: ['Poppins', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="h-full flex flex-col antialiased text-slate-800">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-4">
+
+        <!-- Brand Logo -->
+        <div class="flex items-center gap-3 shrink-0 cursor-pointer" onclick="resetFilters()">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center text-white text-xl font-black shadow-md shadow-brand-500/20">
+            <i class="fa-solid fa-location-dot"></i>
+          </div>
+          <div>
+            <span class="font-heading font-extrabold text-xl tracking-tight text-slate-900">Urban<span class="text-brand-600">Pulse</span></span>
+            <span class="hidden sm:inline-block text-[10px] bg-brand-50 text-brand-600 font-bold px-2 py-0.5 rounded-full border border-brand-100 ml-1">BETA</span>
+          </div>
+        </div>
+
+        <!-- Search Bar (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-md relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Search cultural events, food fests, localities..."
+            class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 border border-transparent rounded-full focus:outline-none focus:bg-white focus:border-brand-500 transition-all">
+        </div>
+
+        <!-- Location Selector & Actions -->
+        <div class="flex items-center gap-3">
+          <!-- City Selector -->
+          <div class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-full cursor-pointer transition">
+            <i class="fa-solid fa-city text-brand-600"></i>
+            <span>Bengaluru</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 ml-1"></i>
+          </div>
+
+          <!-- Submit Event Button -->
+          <button onclick="openModal('addModal')" class="hidden sm:flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-xl shadow-md shadow-brand-600/20 transition active:scale-95">
+            <i class="fa-solid fa-circle-plus"></i>
+            <span>Post Event</span>
+          </button>
+
+          <!-- Bookmarks Filter Toggle -->
+          <button id="bookmarkFilterBtn" onclick="toggleBookmarkFilter()" title="Saved Events" class="w-10 h-10 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center transition">
+            <i class="fa-solid fa-bookmark"></i>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Mobile Search Bar -->
+    <div class="md:hidden px-4 pb-3">
+      <div class="relative">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+        <input type="text" id="mobileSearchInput" oninput="syncMobileSearch(this.value)" placeholder="Search events or areas..."
+          class="w-full pl-10 pr-4 py-2 text-sm bg-slate-100 border border-transparent rounded-full focus:outline-none focus:bg-white focus:border-brand-500">
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Dashboard Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col gap-4 overflow-hidden">
+
+    <!-- Filter Toolbar -->
+    <section class="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Categories (Horizontal Scrollable) -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none max-w-full" id="categoryContainer">
+        <button onclick="setCategory('All')" class="cat-btn active px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-brand-600 text-white border-brand-600">
+          🔥 All Events
+        </button>
+        <button onclick="setCategory('Cultural Festival')" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200">
+          🎭 Cultural Festival
+        </button>
+        <button onclick="setCategory('Food & Fair')" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200">
+          🍔 Food & Fair
+        </button>
+        <button onclick="setCategory('Music & Art')" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200">
+          🎵 Music & Art
+        </button>
+        <button onclick="setCategory('Tech & College Fests')" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200">
+          🎓 Tech & College Fests
+        </button>
+        <button onclick="setCategory('Community Workshop')" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200">
+          🌱 Community Workshop
+        </button>
+      </div>
+
+      <!-- Sorting Dropdown -->
+      <div class="flex items-center gap-2 ml-auto">
+        <span class="text-xs text-slate-400 font-medium hidden sm:inline">Sort by:</span>
+        <select id="sortBy" onchange="applyFilters()" class="text-xs bg-slate-100 border border-slate-200 rounded-xl px-3 py-1.5 font-semibold text-slate-700 focus:outline-none focus:border-brand-500">
+          <option value="popular">🔥 Most Popular (Upvotes)</option>
+          <option value="upcoming">📅 Upcoming Soon</option>
+          <option value="newest">✨ Recently Added</option>
+        </select>
+      </div>
+
+    </section>
+
+    <!-- Split View: Event Feed (Left) & Map View (Right) -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0">
+
+      <!-- Event List (7 Columns on Large Screens) -->
+      <section class="lg:col-span-7 flex flex-col min-h-0">
+        <!-- Event Stats Header -->
+        <div class="flex items-center justify-between mb-3 px-1">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400" id="feedTitle">Discover Local Happenings</h2>
+          <span class="text-xs font-semibold bg-brand-50 text-brand-600 px-2.5 py-0.5 rounded-full" id="eventCounter">0 Events</span>
+        </div>
+
+        <!-- Scrollable Cards Feed -->
+        <div id="eventsFeed" class="flex-1 overflow-y-auto pr-1 space-y-4 max-h-[calc(100vh-250px)]">
+          <!-- Dynamically populated via JavaScript -->
+        </div>
+      </section>
+
+      <!-- Leaflet Interactive Map View (5 Columns) -->
+      <section class="lg:col-span-5 h-[350px] lg:h-[calc(100vh-250px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-sm flex flex-col relative overflow-hidden">
+        <div class="flex items-center justify-between px-3 py-2 bg-slate-50 rounded-xl mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-xs font-bold text-slate-700">Live Spatial Map</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Click pins for quick views</span>
+        </div>
+
+        <div id="map" class="flex-1 w-full rounded-xl z-10"></div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Mobile Bottom Action Floating Bar -->
+  <div class="sm:hidden fixed bottom-4 right-4 z-40">
+    <button onclick="openModal('addModal')" class="w-14 h-14 bg-brand-600 text-white rounded-full shadow-lg shadow-brand-600/40 flex items-center justify-center text-xl font-bold active:scale-95 transition">
+      <i class="fa-solid fa-plus"></i>
+    </button>
+  </div>
+
+  <!-- MODAL 1: ADD NEW EVENT -->
+  <div id="addModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all my-8">
+
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-brand-600 to-indigo-700 p-6 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-heading font-bold text-lg">Post a Local Event</h3>
+          <p class="text-xs text-brand-100 mt-0.5">Share neighborhood festivals, cultural meets & workshops</p>
+        </div>
+        <button onclick="closeModal('addModal')" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white text-sm transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form -->
+      <form id="addEventForm" onsubmit="handleCreateEvent(event)" class="p-6 space-y-4">
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Event Title *</label>
+          <input type="text" id="formTitle" required placeholder="e.g. Basavanagudi Kadalekai Parishe 2026"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:bg-white transition">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Category *</label>
+            <select id="formCategory" required class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500">
+              <option value="Cultural Festival">Cultural Festival</option>
+              <option value="Food & Fair">Food & Fair</option>
+              <option value="Music & Art">Music & Art</option>
+              <option value="Tech & College Fests">Tech & College Fests</option>
+              <option value="Community Workshop">Community Workshop</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Date *</label>
+            <input type="date" id="formDate" required class="w-full px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Locality / Landmark *</label>
+          <div class="relative">
+            <input type="text" id="formLocation" required placeholder="e.g. Bull Temple Road, Basavanagudi"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:bg-white transition">
+            <button type="button" onclick="geocodeLocation(this)" class="absolute right-2 top-1/2 -translate-y-1/2 text-xs bg-brand-50 text-brand-600 hover:bg-brand-100 font-bold px-2.5 py-1 rounded-lg transition">
+              📍 Auto-Geocode
+            </button>
+          </div>
+        </div>
+
+        <!-- Lat / Lng inputs -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Latitude</label>
+            <input type="number" step="any" id="formLat" required placeholder="12.9422" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Longitude</label>
+            <input type="number" step="any" id="formLng" required placeholder="77.5678" class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Organizer & Contact</label>
+          <input type="text" id="formOrganizer" placeholder="e.g. Bengaluru Cultural Trust / +91 9876543210"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Description</label>
+          <textarea id="formDescription" rows="3" placeholder="Describe highlights, entry details, schedules..."
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Image URL (Optional)</label>
+          <input type="url" id="formImage" placeholder="https://images.unsplash.com/..."
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal('addModal')" class="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold rounded-xl shadow-md shadow-brand-600/20 transition">
+            🚀 Publish Event
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: EVENT DETAILS MODAL -->
+  <div id="detailModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-100 overflow-hidden transform transition-all my-8" id="detailModalContent">
+      <!-- Populated dynamically by script -->
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-sm font-medium">
+    <span id="toastIcon">✨</span>
+    <span id="toastMsg">Notification message</span>
+  </div>
+
+  <!-- External JavaScript -->
+  <script src="app.js"></script>
+</body>
+</html>
